@@ -1,3 +1,4 @@
+import sys
 """Render the new hook and CTA segments (Day 3 look) as MP4s with their voice.
 python cards.py  -> hook.mp4, cta.mp4"""
 import json, math, subprocess, sys
@@ -14,10 +15,19 @@ _cache = {}
 def font(wght):
     if wght not in _cache:
         f = hb.Font(_face); f.set_variations({"wght": wght})
-        tf = skia.Typeface.MakeFromFile(FONT)
-        VP = skia.FontArguments.VariationPosition
-        fa = skia.FontArguments(); fa.setVariationDesignPosition(VP(VP.Coordinates([VP.Coordinate(0x77676874, float(wght))])))
-        tf = tf.makeClone(fa)
+        if sys.platform == "win32":
+            tf = skia.Typeface.MakeFromFile(FONT)
+            VP = skia.FontArguments.VariationPosition
+            fa = skia.FontArguments(); fa.setVariationDesignPosition(VP(VP.Coordinates([VP.Coordinate(0x77676874, float(wght))])))
+            tf = tf.makeClone(fa)
+        else:  # Linux skia ignores variation args: bake a static instance per weight
+            import os
+            from fontTools.ttLib import TTFont
+            from fontTools.varLib.instancer import instantiateVariableFont
+            out = os.path.join(os.path.dirname(FONT), f"_baloo_{int(wght)}.ttf")
+            if not os.path.exists(out):
+                instantiateVariableFont(TTFont(FONT), {"wght": float(wght)}).save(out)
+            tf = skia.Typeface.MakeFromFile(out)
         _cache[wght] = (f, tf)
     return _cache[wght]
 

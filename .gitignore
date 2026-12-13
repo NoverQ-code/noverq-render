@@ -2,3 +2,4 @@ parts/
 out/
 *.log
 l.txt
+jobs/*/assets/fonts/_baloo_*.ttf
