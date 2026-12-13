@@ -287,19 +287,19 @@ def cta2(cv, t, it):
             text(cv, "অফিসটা দেখুন *নিজের ল্যাপটপেই*", W / 2, 130, 72, WHITE, da)
             draw_img(cv, DASH, (W - dw) / 2, 175, dw, min(dh, 700), da, 16, BORDER)
             peek(cv, CHEER, t, p3[6]["start"], "right", 620, 280, da)
-    # p4: comment "ফাইল" -> inbox
+    # p4: comment "অফিস" -> inbox
     a = win(t, p4[0]["start"] - 0.45, 999, 0.3)
     if a:
         q0, q1, q2, q3 = p4[0]["start"], p4[1]["start"], p4[2]["start"], p4[3]["start"]
         if t < q2 - 0.1:
             k = pop(t, q0 - 0.4)
-            cv.save(); cv.translate(W / 2, 150); cv.scale(k, k); text(cv, "ফাইলটা পেতে কমেন্টে লিখুন *ফাইল*", 0, 0, 78, WHITE, a); cv.restore()
+            cv.save(); cv.translate(W / 2, 150); cv.scale(k, k); text(cv, "ফাইলটা পেতে কমেন্টে লিখুন *অফিস*", 0, 0, 78, WHITE, a); cv.restore()
             # comment box
             bk = pop(t, q0)
             cv.save(); cv.translate(700, 430); cv.scale(bk, bk)
             cv.drawRRect(skia.RRect.MakeRectXY(skia.Rect.MakeXYWH(-520, -70, 1040, 140), 70, 70), skia.Paint(Color=skia.Color(240, 242, 245, int(255 * a)), AntiAlias=True))
             cv.drawCircle(-440, 0, 46, skia.Paint(Color=skia.Color(94, 234, 212, int(255 * a)), AntiAlias=True))
-            word = "ফাইল"; nch = int(max(0, min(1, (t - q0 - 0.9) / 0.8)) * len(word) + 0.001)
+            word = "অফিস"; nch = int(max(0, min(1, (t - q0 - 0.9) / 0.8)) * len(word) + 0.001)
             typed = word[:nch] if nch < len(word) else word
             if t > q0 + 0.9:
                 text(cv, typed, -360, 22, 64, (20, 30, 40), a, 700, "left")
@@ -354,7 +354,7 @@ def render(name, fn, t0, t1, f0=None, f1=None):
                                "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-ac", "2", name], stdin=subprocess.PIPE)
         rng = range(n)
     else:  # video-only chunk for parallel cloud render
-        pf = "bgra" if sys.platform == "win32" else "rgba"
+        pf = "bgra"  # skia N32 is BGRA on both Windows and Linux x86
         ff = subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", pf, "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-",
                                "-c:v", "libx264", "-crf", "18", "-preset", "fast", "-pix_fmt", "yuv420p", name], stdin=subprocess.PIPE)
         rng = range(f0, min(f1, n))
