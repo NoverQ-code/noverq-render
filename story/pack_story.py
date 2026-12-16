@@ -27,7 +27,7 @@ for f in os.listdir(SH):
 code(SH + f"stories/{NAME}.py"); code(DAY + "d23-fb/v3/v3lib.py"); copy(DAY + "d23-fb/thumb/BalooDa2.ttf"); copy(SPC + "choff.json")
 for d in ("img", "a"):
     for f in os.listdir(DAY + f"d03-bn/assets/{d}"): copy(DAY + f"d03-bn/assets/{d}/{f}")
-for v in (getattr(C, "VO", NAME), "intro_" + NAME, "intro3", "outro_yt", "outro3", "outro_yt_en", "outro3_en"):
+for v in (getattr(C, "VO", NAME), "intro_" + NAME, "intro3", *[o for o in os.listdir(SH + "vo") if o.startswith("outro")]):
     for j in ("timing.json", "parts.json"):
         if os.path.exists(SH + f"vo/{v}/{j}"): copy(SH + f"vo/{v}/{j}")
 for f in os.listdir(SH + "faces"): copy(SH + "faces/" + f)
