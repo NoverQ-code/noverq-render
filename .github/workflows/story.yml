@@ -1,0 +1,59 @@
+name: story
+# Silent story film. Input: <name>.tar on a release (story/pack_story.py); output: <name>_silent.mp4 on the same release. Sound is added locally.
+on:
+  workflow_dispatch:
+    inputs:
+      tag: { description: release tag, required: true }
+      name: { description: story name, required: true }
+      fmt: { description: yt / short / empty, required: false, default: yt }
+permissions:
+  contents: write
+env:
+  GH_TOKEN: ${{ github.token }}
+  GH_REPO: ${{ github.repository }}
+  TAG: ${{ inputs.tag }}
+  NAME: ${{ inputs.name }}
+  FMT: ${{ inputs.fmt }}
+  PYTHONUTF8: "1"
+jobs:
+  part:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: true
+      matrix:
+        i: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: for i in 1 2 3; do timeout 150 sudo sh -c 'apt-get update -qq && apt-get install -y -qq ffmpeg fonts-dejavu-core libegl1 libgl1 > /dev/null' && break; sleep 5; done; ffmpeg -version | head -1
+      - run: pip install -q skia-python==144.1 uharfbuzz==0.57.0 numpy pillow fonttools opencv-python-headless
+      - run: gh release download "$TAG" -p "$NAME.tar" && tar xf "$NAME.tar" && nproc
+      - name: render two pieces side by side
+        working-directory: story
+        run: |
+          export INTRO_LEN=$(cat intro_len 2>/dev/null)
+          M=root/noverq-studio/out/doc/doc01-age-of-ai/shorts/make_story.py
+          N=$(python $M "$NAME" --frames | awk 'NR==1{print $1}'); echo "frames $N"; mkdir -p ../parts; pids=""
+          for j in 0 1; do k=$(( ${{ matrix.i }} * 2 + j )); python $M "$NAME" --chunk $(( N * k / 20 )) $(( N * (k + 1) / 20 )) ../parts/p$(printf %02d $k).mp4 & pids="$pids $!"; done
+          for p in $pids; do wait $p; done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: part-${{ matrix.i }}
+          path: parts/
+          retention-days: 1
+  join:
+    needs: part
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: part-*
+          path: parts
+          merge-multiple: true
+      - run: for i in 1 2 3; do timeout 150 sudo sh -c 'apt-get update -qq && apt-get install -y -qq ffmpeg > /dev/null' && break; sleep 5; done
+      - run: |
+          ls parts/*.mp4 | sort | sed "s/.*/file '&'/" > l.txt && test $(wc -l < l.txt) = 20
+          ffmpeg -v error -y -f concat -safe 0 -i l.txt -c copy "${NAME}_silent.mp4" && ffprobe -v error -show_entries stream=nb_frames,duration "${NAME}_silent.mp4"
+          gh release upload "$TAG" "${NAME}_silent.mp4" --clobber
