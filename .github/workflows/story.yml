@@ -38,7 +38,7 @@ jobs:
           [ "$FMT" = fb ] && export FMT=
           export INTRO_LEN=$(cat intro_len 2>/dev/null)
           M=root/noverq-studio/out/doc/doc01-age-of-ai/shorts/make_story.py
-          N=$(python $M "$NAME" --frames | awk 'NR==1{print $1}'); echo "frames $N"; mkdir -p ../parts; pids=""
+          N=$(python $M "$NAME" --frames | awk '$1 ~ /^[0-9]+$/{print $1; exit}'); echo "frames $N"; mkdir -p ../parts; pids=""
           for j in 0 1; do k=$(( ${{ matrix.i }} * 2 + j )); python $M "$NAME" --chunk $(( N * k / 20 )) $(( N * (k + 1) / 20 )) ../parts/p$(printf %02d $k).mp4 & pids="$pids $!"; done
           for p in $pids; do wait $p; done
       - uses: actions/upload-artifact@v4
