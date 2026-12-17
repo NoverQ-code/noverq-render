@@ -1,0 +1,28 @@
+name: script
+# Runs story/run.py from <key>.tar on a release (Skia + ffmpeg). Everything in story/out goes back to the same release, prefixed with the key.
+on:
+  workflow_dispatch:
+    inputs:
+      tag: { description: release tag, required: true }
+      key: { description: tar name without .tar, required: true }
+permissions:
+  contents: write
+env:
+  GH_TOKEN: ${{ github.token }}
+  GH_REPO: ${{ github.repository }}
+  TAG: ${{ inputs.tag }}
+  KEY: ${{ inputs.key }}
+  PYTHONUTF8: "1"
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: for i in 1 2 3; do timeout 150 sudo sh -c 'apt-get update -qq && apt-get install -y -qq ffmpeg fonts-dejavu-core libegl1 libgl1 > /dev/null' && break; sleep 5; done; ffmpeg -version | head -1
+      - run: pip install -q skia-python==144.1 uharfbuzz==0.57.0 numpy pillow fonttools opencv-python-headless
+      - run: gh release download "$TAG" -p "$KEY.tar" && tar xf "$KEY.tar"
+      - run: cd story && python -u run.py
+      - run: cd story/out && for f in *; do mv "$f" "${KEY}__$f"; done && gh release upload "$TAG" * --clobber
