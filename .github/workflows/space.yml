@@ -1,0 +1,61 @@
+name: space
+# Silent space Short. Input: <name>.tar on a release (space-shorts/pack.sh); output: <name>_silent.mp4 + <name>_sheet.jpg on the same release. Sound is added locally.
+on:
+  workflow_dispatch:
+    inputs:
+      tag: { description: release tag, required: false, default: space-src }
+      name: { description: short name, required: true }
+      probe: { description: "times for test frames only (like 0.5,10,20); empty = full render", required: false, default: "" }
+permissions:
+  contents: write
+env:
+  GH_TOKEN: ${{ github.token }}
+  GH_REPO: ${{ github.repository }}
+  TAG: ${{ inputs.tag }}
+  NAME: ${{ inputs.name }}
+  PROBE: ${{ inputs.probe }}
+  PYTHONUTF8: "1"
+  CHROME: /usr/bin/google-chrome
+  N: 12
+jobs:
+  part:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: true
+      matrix:
+        i: ${{ fromJSON(inputs.probe != '' && '[0]' || '[0,1,2,3,4,5,6,7,8,9,10,11]') }}
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: for i in 1 2 3; do timeout 150 sudo sh -c 'apt-get update -qq && apt-get install -y -qq ffmpeg libegl1 libgl1 > /dev/null' && break; sleep 5; done; ffmpeg -version | head -1; nproc
+      - run: pip install -q skia-python==144.1 uharfbuzz==0.57.0 numpy opencv-python-headless && npm i --silent --prefix "$HOME/p" puppeteer-core@23
+      - run: gh release download "$TAG" -p "$NAME.tar" && tar xf "$NAME.tar" && mkdir -p parts
+      - name: render
+        run: |
+          export PPTR="$HOME/p/node_modules/puppeteer-core"
+          if [ -n "$PROBE" ]; then time python "$NAME/make.py" still "$PROBE"; cp "$NAME/sheet.jpg" "${NAME}_probe.jpg"; gh release upload "$TAG" "${NAME}_probe.jpg" --clobber
+          else python "$NAME/make.py" chunk ${{ matrix.i }} $N "$PWD/parts/p$(printf %02d ${{ matrix.i }}).mp4"; rm -f parts/*_bg.mp4 parts/*.json; fi
+      - if: inputs.probe == ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: part-${{ matrix.i }}
+          path: parts/
+          retention-days: 1
+  join:
+    if: inputs.probe == ''
+    needs: part
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: part-*
+          path: parts
+          merge-multiple: true
+      - run: for i in 1 2 3; do timeout 150 sudo sh -c 'apt-get update -qq && apt-get install -y -qq ffmpeg > /dev/null' && break; sleep 5; done
+      - run: |
+          ls parts/*.mp4 | sort | sed "s/.*/file '&'/" > l.txt && test $(wc -l < l.txt) = $N
+          ffmpeg -v error -y -f concat -safe 0 -i l.txt -c copy "${NAME}_silent.mp4" && ffprobe -v error -show_entries stream=width,height,nb_frames,duration "${NAME}_silent.mp4"
+          ffmpeg -v error -y -i "${NAME}_silent.mp4" -vf "fps=1/2.1,scale=270:-1,tile=9x3" -frames:v 1 "${NAME}_sheet.jpg"
+          gh release upload "$TAG" "${NAME}_silent.mp4" "${NAME}_sheet.jpg" --clobber
