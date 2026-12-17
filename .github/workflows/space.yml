@@ -6,6 +6,7 @@ on:
       tag: { description: release tag, required: false, default: space-src }
       name: { description: short name, required: true }
       probe: { description: "times for test frames only (like 0.5,10,20); empty = full render", required: false, default: "" }
+      ww: { description: background width before upscaling (1080 = full, slower), required: false, default: "810" }
 permissions:
   contents: write
 env:
@@ -17,6 +18,7 @@ env:
   PYTHONUTF8: "1"
   CHROME: /usr/bin/google-chrome
   N: 12
+  WW: ${{ inputs.ww }}
 jobs:
   part:
     runs-on: ubuntu-latest
